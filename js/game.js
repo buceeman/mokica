@@ -2,6 +2,14 @@ import { sound } from './sound.js';
 import { generateMathTask, OP_LABELS_HU } from './math.js';
 import { cloneLevel, LEVELS } from './levels.js';
 import { renderGame } from './renderer.js';
+import {
+  SHOP_ITEMS,
+  STICKERS,
+  loadProfile,
+  saveProfile,
+  recordTaskInProfile,
+  recordLevelCompletion,
+} from './profile.js';
 
 const LOGICAL_HEIGHT = 540;
 const GRAVITY = 1350;
@@ -30,6 +38,8 @@ const ctx = canvas.getContext('2d');
 const hud = document.getElementById('hud');
 const hudAcorns = document.getElementById('hud-acorns');
 const hudSolved = document.getElementById('hud-solved');
+const hudStreak = document.getElementById('hud-streak');
+const hudStreakVal = document.getElementById('hud-streak-val');
 const hudLevelName = document.getElementById('hud-level-name');
 const btnSoundToggle = document.getElementById('btn-sound-toggle');
 const btnPause = document.getElementById('btn-pause');
@@ -44,10 +54,19 @@ const startScreen = document.getElementById('start-screen');
 const btnStartGame = document.getElementById('btn-start-game');
 const touchModeSelect = document.getElementById('touch-mode-select');
 const soundSettingBtn = document.getElementById('sound-setting-btn');
+const storySettingBtn = document.getElementById('story-setting-btn');
+const bankAcornsEl = document.getElementById('bank-acorns');
+
+const btnOpenMap = document.getElementById('btn-open-map');
+const btnOpenShop = document.getElementById('btn-open-shop');
+const btnOpenParent = document.getElementById('btn-open-parent');
 
 const mathModal = document.getElementById('math-modal');
 const mathBadge = document.getElementById('math-badge');
 const mathContextTitle = document.getElementById('math-context-title');
+const mathStoryBox = document.getElementById('math-story-box');
+const mathStoryText = document.getElementById('math-story-text');
+const btnReadAloud = document.getElementById('btn-read-aloud');
 const mathEquation = document.getElementById('math-equation');
 const mathHint = document.getElementById('math-hint');
 const mathHintText = document.getElementById('math-hint-text');
@@ -61,7 +80,9 @@ const btnRestartLevel = document.getElementById('btn-restart-level');
 const btnBackMenu = document.getElementById('btn-back-menu');
 
 const victoryModal = document.getElementById('victory-modal');
+const victoryStarsEl = document.getElementById('victory-stars');
 const victorySubtitle = document.getElementById('victory-subtitle');
+const victoryStickerEl = document.getElementById('victory-sticker');
 const statAcorns = document.getElementById('stat-acorns');
 const statFirstTry = document.getElementById('stat-first-try');
 const statTotalSolved = document.getElementById('stat-total-solved');
@@ -70,8 +91,24 @@ const btnNextLevel = document.getElementById('btn-next-level');
 const btnPlayAgain = document.getElementById('btn-play-again');
 const btnVictoryMenu = document.getElementById('btn-victory-menu');
 
-// Persistent Settings
+const mapModal = document.getElementById('map-modal');
+const mapGrid = document.getElementById('map-grid');
+const btnCloseMap = document.getElementById('btn-close-map');
+
+const shopModal = document.getElementById('shop-modal');
+const shopBalance = document.getElementById('shop-balance');
+const shopCosmeticsPane = document.getElementById('shop-cosmetics-pane');
+const shopStickersPane = document.getElementById('shop-stickers-pane');
+const btnCloseShop = document.getElementById('btn-close-shop');
+
+const parentModal = document.getElementById('parent-modal');
+const parentStatsBody = document.getElementById('parent-stats-body');
+const btnResetStats = document.getElementById('btn-reset-stats');
+const btnCloseParent = document.getElementById('btn-close-parent');
+
+// Persistent Settings & Profile
 const settings = loadSettings();
+let profile = loadProfile();
 sound.enabled = settings.soundEnabled;
 
 // Game State
@@ -89,6 +126,8 @@ const state = {
   acorns: 0,
   solvedCount: 0,
   firstTryCount: 0,
+  streak: 0,
+  equipped: profile.equipped,
   opStats: {
     addition: { total: 0, firstTry: 0 },
     subtraction: { total: 0, firstTry: 0 },
@@ -113,6 +152,7 @@ function createPlayer(x, y) {
     invulnTimer: 0,
     superJumpTimer: 0,
     magnetTimer: 0,
+    goalWarnCooldown: 0,
     lastSafeX: x,
     lastSafeY: y,
   };
@@ -128,6 +168,7 @@ function loadSettings() {
         ops: Array.isArray(parsed.ops) && parsed.ops.length > 0 ? parsed.ops : ['addition', 'subtraction', 'complementation'],
         touchMode: ['auto', 'on', 'off'].includes(parsed.touchMode) ? parsed.touchMode : 'auto',
         soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+        storyEnabled: typeof parsed.storyEnabled === 'boolean' ? parsed.storyEnabled : true,
       };
     }
   } catch {
@@ -138,6 +179,7 @@ function loadSettings() {
     ops: ['addition', 'subtraction', 'complementation'],
     touchMode: 'auto',
     soundEnabled: true,
+    storyEnabled: true,
   };
 }
 
@@ -149,7 +191,7 @@ function saveSettings() {
   }
 }
 
-// Sync UI with settings
+// Sync UI with settings & profile
 function syncSettingsUI() {
   document.querySelectorAll('.seg-btn[data-range]').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.range) === settings.range);
@@ -160,8 +202,12 @@ function syncSettingsUI() {
   touchModeSelect.value = settings.touchMode;
   sound.enabled = settings.soundEnabled;
   btnSoundToggle.textContent = settings.soundEnabled ? '🔊' : '🔇';
-  soundSettingBtn.textContent = settings.soundEnabled ? '🔊 Bekapcsolva' : '🔇 Kikapcsolva';
+  soundSettingBtn.textContent = settings.soundEnabled ? '🔊 Be' : '🔇 Ki';
   soundSettingBtn.classList.toggle('active', settings.soundEnabled);
+  storySettingBtn.textContent = settings.storyEnabled ? '📖 Be' : '📖 Ki';
+  storySettingBtn.classList.toggle('active', settings.storyEnabled);
+  bankAcornsEl.textContent = profile.totalAcorns;
+  state.equipped = profile.equipped;
   updateTouchVisibility();
 }
 
@@ -218,6 +264,12 @@ function toggleSound() {
 soundSettingBtn.addEventListener('click', toggleSound);
 btnSoundToggle.addEventListener('click', toggleSound);
 
+storySettingBtn.addEventListener('click', () => {
+  settings.storyEnabled = !settings.storyEnabled;
+  saveSettings();
+  syncSettingsUI();
+});
+
 // Navigation & Level Management
 function startLevel(index, keepAcorns = false) {
   state.levelIndex = index % LEVELS.length;
@@ -231,6 +283,7 @@ function startLevel(index, keepAcorns = false) {
   }
   state.solvedCount = 0;
   state.firstTryCount = 0;
+  state.streak = 0;
   state.opStats = {
     addition: { total: 0, firstTry: 0 },
     subtraction: { total: 0, firstTry: 0 },
@@ -239,6 +292,9 @@ function startLevel(index, keepAcorns = false) {
   state.mode = 'playing';
 
   startScreen.classList.add('hidden');
+  mapModal.classList.add('hidden');
+  shopModal.classList.add('hidden');
+  parentModal.classList.add('hidden');
   pauseModal.classList.add('hidden');
   victoryModal.classList.add('hidden');
   mathModal.classList.add('hidden');
@@ -253,6 +309,12 @@ function updateHUD() {
   hudAcorns.textContent = state.acorns;
   hudSolved.textContent = `${state.solvedCount}/${totalTasks}`;
   hudLevelName.textContent = state.level.name;
+  if (state.streak >= 2) {
+    hudStreakVal.textContent = state.streak;
+    hudStreak.classList.remove('hidden');
+  } else {
+    hudStreak.classList.add('hidden');
+  }
 }
 
 let toastTimer = null;
@@ -263,6 +325,13 @@ function showToast(msg) {
   toastTimer = setTimeout(() => {
     powerupToast.classList.add('hidden');
   }, 2600);
+}
+
+function addAcorns(amount) {
+  state.acorns += amount;
+  profile.totalAcorns += amount;
+  saveProfile(profile);
+  bankAcornsEl.textContent = profile.totalAcorns;
 }
 
 btnStartGame.addEventListener('click', () => startLevel(0, false));
@@ -286,7 +355,7 @@ btnBackMenu.addEventListener('click', () => {
   hud.classList.add('hidden');
   startScreen.classList.remove('hidden');
   state.mode = 'menu';
-  updateTouchVisibility();
+  syncSettingsUI();
 });
 
 btnNextLevel.addEventListener('click', () => startLevel(state.levelIndex + 1, true));
@@ -296,8 +365,175 @@ btnVictoryMenu.addEventListener('click', () => {
   hud.classList.add('hidden');
   startScreen.classList.remove('hidden');
   state.mode = 'menu';
-  updateTouchVisibility();
+  syncSettingsUI();
 });
+
+// Hub Modals: Level Map, Shop/Stickers, Parent Corner
+btnOpenMap.addEventListener('click', () => {
+  renderMapModal();
+  mapModal.classList.remove('hidden');
+});
+btnCloseMap.addEventListener('click', () => mapModal.classList.add('hidden'));
+
+function renderMapModal() {
+  mapGrid.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const stars = profile.levelStars[lvl.id] || 0;
+    const starText = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'map-level-btn';
+    btn.innerHTML = `<span class="map-level-name">${lvl.name}</span><span class="map-level-stars">${starText}</span>`;
+    btn.addEventListener('click', () => startLevel(idx, false));
+    mapGrid.appendChild(btn);
+  });
+}
+
+btnOpenShop.addEventListener('click', () => {
+  renderShopModal();
+  shopModal.classList.remove('hidden');
+});
+btnCloseShop.addEventListener('click', () => {
+  shopModal.classList.add('hidden');
+  syncSettingsUI();
+});
+
+document.querySelectorAll('.tab-btn[data-tab]').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn[data-tab]').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    const isCosmetics = tab.dataset.tab === 'cosmetics';
+    shopCosmeticsPane.classList.toggle('hidden', !isCosmetics);
+    shopStickersPane.classList.toggle('hidden', isCosmetics);
+  });
+});
+
+function renderShopModal() {
+  shopBalance.textContent = `${profile.totalAcorns} 🌰`;
+  shopCosmeticsPane.innerHTML = '';
+
+  SHOP_ITEMS.forEach((item) => {
+    const owned = profile.unlockedItems.includes(item.id);
+    const isEquipped = profile.equipped[item.slot] === item.id;
+
+    const card = document.createElement('div');
+    card.className = `shop-item${isEquipped ? ' equipped' : ''}`;
+    card.innerHTML = `
+      <span class="shop-icon">${item.icon}</span>
+      <strong>${item.name}</strong>
+    `;
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    actionBtn.className = `shop-action-btn${owned ? ' owned' : ''}`;
+
+    if (isEquipped) {
+      actionBtn.textContent = 'Levétel';
+      actionBtn.addEventListener('click', () => {
+        profile.equipped[item.slot] = null;
+        saveProfile(profile);
+        renderShopModal();
+        syncSettingsUI();
+      });
+    } else if (owned) {
+      actionBtn.textContent = 'Felvétel';
+      actionBtn.addEventListener('click', () => {
+        profile.equipped[item.slot] = item.id;
+        saveProfile(profile);
+        renderShopModal();
+        syncSettingsUI();
+      });
+    } else {
+      actionBtn.textContent = `${item.price} 🌰`;
+      actionBtn.disabled = profile.totalAcorns < item.price;
+      actionBtn.addEventListener('click', () => {
+        if (profile.totalAcorns >= item.price) {
+          profile.totalAcorns -= item.price;
+          profile.unlockedItems.push(item.id);
+          profile.equipped[item.slot] = item.id;
+          sound.correct();
+          saveProfile(profile);
+          renderShopModal();
+          syncSettingsUI();
+        }
+      });
+    }
+
+    card.appendChild(actionBtn);
+    shopCosmeticsPane.appendChild(card);
+  });
+
+  shopStickersPane.innerHTML = '';
+  STICKERS.forEach((st) => {
+    const unlocked = profile.unlockedStickers.includes(st.levelId);
+    const card = document.createElement('div');
+    card.className = `sticker-card${unlocked ? '' : ' locked'}`;
+    card.innerHTML = `
+      <span class="sticker-icon">${unlocked ? st.icon : '❓'}</span>
+      <strong>${unlocked ? st.name : `${st.levelId}. pálya`}</strong>
+      <p class="sticker-fact">${unlocked ? st.fact : 'Teljesítsd a pályát a feloldáshoz!'}</p>
+    `;
+    shopStickersPane.appendChild(card);
+  });
+}
+
+btnOpenParent.addEventListener('click', () => {
+  renderParentModal();
+  parentModal.classList.remove('hidden');
+});
+btnCloseParent.addEventListener('click', () => parentModal.classList.add('hidden'));
+btnResetStats.addEventListener('click', () => {
+  profile.opHistory = {
+    addition: { total: 0, firstTry: 0 },
+    subtraction: { total: 0, firstTry: 0 },
+    complementation: { total: 0, firstTry: 0 },
+  };
+  profile.rangeHistory = {
+    5: { total: 0, firstTry: 0 },
+    10: { total: 0, firstTry: 0 },
+    20: { total: 0, firstTry: 0 },
+  };
+  profile.missedQueue = [];
+  saveProfile(profile);
+  renderParentModal();
+});
+
+function renderParentModal() {
+  parentStatsBody.innerHTML = '';
+
+  const addSection = (title, entries) => {
+    const h = document.createElement('div');
+    h.className = 'parent-section-title';
+    h.textContent = title;
+    parentStatsBody.appendChild(h);
+
+    entries.forEach(([label, data]) => {
+      const pct = data.total > 0 ? Math.round((data.firstTry / data.total) * 100) : 0;
+      const row = document.createElement('div');
+      row.className = 'parent-row';
+      row.innerHTML = `
+        <div class="parent-row-top">
+          <span>${label}</span>
+          <span>${data.total > 0 ? `${data.firstTry}/${data.total} (${pct}%)` : 'Még nincs adat'}</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      `;
+      parentStatsBody.appendChild(row);
+    });
+  };
+
+  addSection('Műveletek szerint', [
+    ['Összeadás (+)', profile.opHistory.addition || { total: 0, firstTry: 0 }],
+    ['Kivonás (−)', profile.opHistory.subtraction || { total: 0, firstTry: 0 }],
+    ['Pótlás (?)', profile.opHistory.complementation || { total: 0, firstTry: 0 }],
+  ]);
+
+  addSection('Számkörök szerint', [
+    ['1–5 számkör', profile.rangeHistory['5'] || { total: 0, firstTry: 0 }],
+    ['1–10 számkör', profile.rangeHistory['10'] || { total: 0, firstTry: 0 }],
+    ['1–20 számkör', profile.rangeHistory['20'] || { total: 0, firstTry: 0 }],
+  ]);
+}
 
 // Keyboard Controls
 window.addEventListener('keydown', (e) => {
@@ -374,6 +610,16 @@ function handleResize() {
 window.addEventListener('resize', handleResize);
 handleResize();
 
+// Read-Aloud Support (Web Speech API, Hungarian)
+btnReadAloud.addEventListener('click', () => {
+  if (!('speechSynthesis' in window) || !state.activeChallenge) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(state.activeChallenge.task.storyText || state.activeChallenge.task.equation);
+  utter.lang = 'hu-HU';
+  utter.rate = 0.92;
+  window.speechSynthesis.speak(utter);
+});
+
 // Math Challenge System
 function openMathChallenge(type, targetObj) {
   state.mode = 'math';
@@ -382,9 +628,13 @@ function openMathChallenge(type, targetObj) {
   input.jump = false;
   updateTouchVisibility();
 
-  const task = generateMathTask(settings.range, settings.ops);
+  const task = generateMathTask(settings.range, settings.ops, {
+    includeStories: settings.storyEnabled,
+    missedQueue: profile.missedQueue,
+  });
+
   state.activeChallenge = {
-    type, // 'block' | 'guardian' | 'goal'
+    type,
     targetObj,
     task,
     attempts: 0,
@@ -400,6 +650,13 @@ function openMathChallenge(type, targetObj) {
   } else {
     mathBadge.textContent = '🌳 Tölgyfa-kapu';
     mathContextTitle.textContent = 'Utolsó feladat a pálya teljesítéséhez!';
+  }
+
+  if (task.storyText) {
+    mathStoryText.textContent = task.storyText;
+    mathStoryBox.classList.remove('hidden');
+  } else {
+    mathStoryBox.classList.add('hidden');
   }
 
   mathEquation.textContent = task.equation;
@@ -420,44 +677,47 @@ function openMathChallenge(type, targetObj) {
   mathModal.classList.remove('hidden');
 }
 
+// Ten-Frame / Five-Frame Visual Hints
 function renderVisualHint(task) {
   mathHintText.textContent = task.hintText;
   mathHintVisual.innerHTML = '';
 
-  const makeGroup = (count, symbol = '🌰', crossedCount = 0) => {
-    const group = document.createElement('div');
-    group.className = 'hint-group';
-    for (let i = 0; i < count; i++) {
-      const span = document.createElement('span');
-      span.className = 'hint-dot';
-      if (i >= count - crossedCount && crossedCount > 0) {
-        span.classList.add('crossed');
-      }
-      span.textContent = symbol;
-      group.appendChild(span);
-    }
-    return group;
-  };
+  const wrap = document.createElement('div');
+  wrap.className = 'ten-frames-wrap';
 
+  const frameSize = task.maxRange <= 5 ? 5 : 10;
+  const numFrames = task.total > 10 ? 2 : 1;
+
+  // Build cell states up to numFrames * frameSize
+  const cells = [];
   if (task.op === 'addition') {
-    mathHintVisual.appendChild(makeGroup(task.a, '🌰'));
-    const plus = document.createElement('span');
-    plus.className = 'hint-op';
-    plus.textContent = '+';
-    mathHintVisual.appendChild(plus);
-    mathHintVisual.appendChild(makeGroup(task.b, '🌰'));
+    for (let i = 0; i < task.a; i++) cells.push({ icon: '🌰', cls: '' });
+    for (let i = 0; i < task.b; i++) cells.push({ icon: '🟡', cls: '' });
   } else if (task.op === 'subtraction') {
-    mathHintVisual.appendChild(makeGroup(task.a, '🌰', task.b));
+    for (let i = 0; i < task.a; i++) {
+      const isCrossed = i >= task.a - task.b;
+      cells.push({ icon: '🌰', cls: isCrossed ? 'crossed' : '' });
+    }
   } else {
-    // Complementation: show 'a' acorns + empty slots to reach total
-    mathHintVisual.appendChild(makeGroup(task.a, '🌰'));
-    const plus = document.createElement('span');
-    plus.className = 'hint-op';
-    plus.textContent = '+';
-    mathHintVisual.appendChild(plus);
-    mathHintVisual.appendChild(makeGroup(task.answer, '⭕'));
+    for (let i = 0; i < task.a; i++) cells.push({ icon: '🌰', cls: '' });
+    for (let i = 0; i < task.answer; i++) cells.push({ icon: '⭕', cls: 'target-slot' });
   }
 
+  for (let f = 0; f < numFrames; f++) {
+    const frame = document.createElement('div');
+    frame.className = `ten-frame${frameSize === 5 ? ' five-frame' : ''}`;
+    for (let c = 0; c < frameSize; c++) {
+      const idx = f * frameSize + c;
+      const cell = document.createElement('div');
+      const data = cells[idx];
+      cell.className = `tf-cell${data && data.cls ? ' ' + data.cls : ''}`;
+      cell.textContent = data ? data.icon : '';
+      frame.appendChild(cell);
+    }
+    wrap.appendChild(frame);
+  }
+
+  mathHintVisual.appendChild(wrap);
   mathHint.classList.remove('hidden');
 }
 
@@ -473,22 +733,38 @@ function handleMathAnswer(chosen, btn) {
     btn.classList.add('correct');
     sound.correct();
 
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
     const isFirstTry = challenge.attempts === 1;
     state.solvedCount += 1;
-    if (isFirstTry) state.firstTryCount += 1;
+    if (isFirstTry) {
+      state.firstTryCount += 1;
+      state.streak += 1;
+    } else {
+      state.streak = 0;
+    }
+
     state.opStats[task.op].total += 1;
     if (isFirstTry) state.opStats[task.op].firstTry += 1;
+    recordTaskInProfile(profile, task, isFirstTry);
 
-    const bonusAcorns = isFirstTry ? 3 : 1;
-    state.acorns += bonusAcorns;
+    let bonusAcorns = isFirstTry ? 3 : 1;
+    let streakMsg = '';
+    if (isFirstTry && state.streak >= 3 && state.streak % 3 === 0) {
+      bonusAcorns += 2;
+      streakMsg = ` 🔥 ${state.streak}x Sorozat!`;
+    }
+
+    addAcorns(bonusAcorns);
     updateHUD();
 
     const praiseList = isFirstTry ? PRAISE_FIRST_TRY : PRAISE_RETRY;
     const praise = praiseList[Math.floor(Math.random() * praiseList.length)];
-    mathFeedback.textContent = `${praise} (+${bonusAcorns} makk)`;
+    mathFeedback.textContent = `${praise} (+${bonusAcorns} makk)${streakMsg}`;
     mathFeedback.className = 'math-feedback success';
 
-    // Disable all buttons briefly before closing
     Array.from(mathOptions.children).forEach((b) => (b.disabled = true));
 
     setTimeout(() => {
@@ -496,10 +772,12 @@ function handleMathAnswer(chosen, btn) {
       completeChallengeEffect(challenge);
     }, 850);
   } else {
+    state.streak = 0;
+    updateHUD();
     btn.classList.add('wrong');
     btn.disabled = true;
     sound.wrong();
-    mathFeedback.textContent = 'Majdnem! Számold meg a makkokat, és próbáld újra!';
+    mathFeedback.textContent = 'Majdnem! Számold meg a tízes keretben, és próbáld újra!';
     mathFeedback.className = 'math-feedback try-again';
     renderVisualHint(task);
   }
@@ -541,10 +819,22 @@ function showVictoryModal() {
   const accuracy =
     state.solvedCount > 0 ? Math.round((state.firstTryCount / state.solvedCount) * 100) : 100;
 
+  const hadSticker = profile.unlockedStickers.includes(state.level.id);
+  const stars = recordLevelCompletion(profile, state.level.id, accuracy);
+
+  victoryStarsEl.textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
   victorySubtitle.textContent = `${state.level.name} teljesítve!`;
   statAcorns.textContent = state.acorns;
   statFirstTry.textContent = `${accuracy}%`;
   statTotalSolved.textContent = state.solvedCount;
+
+  const sticker = STICKERS.find((s) => s.levelId === state.level.id);
+  if (!hadSticker && sticker) {
+    victoryStickerEl.textContent = `🎉 Új matrica feloldva: ${sticker.icon} ${sticker.name}!`;
+    victoryStickerEl.classList.remove('hidden');
+  } else {
+    victoryStickerEl.classList.add('hidden');
+  }
 
   opBreakdown.innerHTML = '';
   for (const [op, data] of Object.entries(state.opStats)) {
@@ -588,7 +878,6 @@ function addFloatingText(x, y, text, color) {
   });
 }
 
-// Physics & Collision Helpers
 function rectsOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
@@ -596,7 +885,6 @@ function rectsOverlap(a, b) {
 function updateGame(dt) {
   state.time += dt;
 
-  // Update particles & floating texts
   state.particles = state.particles.filter((pt) => {
     pt.x += pt.vx * dt;
     pt.y += pt.vy * dt;
@@ -624,7 +912,6 @@ function updateGame(dt) {
   if (p.magnetTimer > 0) p.magnetTimer -= dt;
   if (p.goalWarnCooldown > 0) p.goalWarnCooldown -= dt;
 
-  // Horizontal movement
   if (input.left && !input.right) {
     p.vx = -MOVE_SPEED;
     p.facing = -1;
@@ -636,7 +923,6 @@ function updateGame(dt) {
     if (Math.abs(p.vx) < 8) p.vx = 0;
   }
 
-  // Jump
   if (input.jumpPressed && p.onGround) {
     p.vy = p.superJumpTimer > 0 ? SUPER_JUMP_VEL : JUMP_VEL;
     p.onGround = false;
@@ -645,16 +931,13 @@ function updateGame(dt) {
   }
   input.jumpPressed = false;
 
-  // Gravity
   p.vy += GRAVITY * dt;
   if (p.vy > 820) p.vy = 820;
 
-  // Move X & resolve solid blocks
   p.x += p.vx * dt;
   if (p.x < 0) p.x = 0;
   if (p.x + p.w > lvl.width) p.x = lvl.width - p.w;
 
-  // Check '?' blocks horizontal collision
   for (const b of lvl.blocks) {
     const bRect = { x: b.x, y: b.y, w: b.size, h: b.size };
     if (rectsOverlap(p, bRect)) {
@@ -668,14 +951,12 @@ function updateGame(dt) {
     }
   }
 
-  // Move Y & resolve platforms + blocks
   const prevY = p.y;
   p.y += p.vy * dt;
   p.onGround = false;
 
   for (const plat of lvl.platforms) {
     if (p.x + p.w > plat.x + 4 && p.x < plat.x + plat.w - 4) {
-      // Landing on top
       if (p.vy >= 0 && prevY + p.h <= plat.y + 12 && p.y + p.h >= plat.y) {
         p.y = plat.y - p.h;
         p.vy = 0;
@@ -688,7 +969,6 @@ function updateGame(dt) {
     }
   }
 
-  // Vertical collision with '?' blocks
   for (const b of lvl.blocks) {
     const bRect = { x: b.x, y: b.y, w: b.size, h: b.size };
     if (rectsOverlap(p, bRect)) {
@@ -708,7 +988,6 @@ function updateGame(dt) {
     }
   }
 
-  // Bouncy Mushrooms
   for (const m of lvl.mushrooms) {
     if (m.bounceAnim > 0) m.bounceAnim = Math.max(0, m.bounceAnim - dt * 4);
     if (p.vy >= 0 && rectsOverlap(p, m)) {
@@ -730,7 +1009,6 @@ function updateGame(dt) {
     }
   }
 
-  // Acorns (with optional magnet)
   for (const a of lvl.acorns) {
     if (a.collected) continue;
     const dx = p.x + p.w / 2 - a.x;
@@ -744,14 +1022,13 @@ function updateGame(dt) {
 
     if (dist < 30) {
       a.collected = true;
-      state.acorns += 1;
+      addAcorns(1);
       sound.acorn();
       updateHUD();
       spawnSparkles(a.x, a.y, '#eab308', 6);
     }
   }
 
-  // Wandering Beetles (gentle bump back, no punishment!)
   for (const beetle of lvl.beetles) {
     beetle.x += beetle.speed * beetle.dir * dt;
     if (beetle.x <= beetle.minX) {
@@ -764,7 +1041,6 @@ function updateGame(dt) {
 
     const beetleRect = { x: beetle.x - 14, y: beetle.y, w: 28, h: 24 };
     if (p.invulnTimer <= 0 && rectsOverlap(p, beetleRect)) {
-      // If Juli stomps from above, bounce playfully!
       if (p.vy > 0 && prevY + p.h <= beetle.y + 12) {
         p.vy = -380;
         sound.bounce();
@@ -779,7 +1055,6 @@ function updateGame(dt) {
     }
   }
 
-  // Gentle water stream rescue (never lose progress!)
   if (p.y > LOGICAL_HEIGHT + 20) {
     sound.bumpHazard();
     p.x = p.lastSafeX;
@@ -812,14 +1087,12 @@ function updateGame(dt) {
     return;
   }
 
-  // Smooth Camera Follow
   const scale = viewH / LOGICAL_HEIGHT;
   const logicalW = viewW / scale;
   const targetCamX = Math.max(0, Math.min(p.x - logicalW * 0.35, lvl.width - logicalW));
   state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 8);
 }
 
-// Main Loop
 let lastTime = performance.now();
 function loop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);

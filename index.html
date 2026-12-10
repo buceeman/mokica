@@ -27,6 +27,10 @@
           <span class="hud-icon" aria-hidden="true">⭐</span>
           <span id="hud-solved">0</span>
         </div>
+        <div id="hud-streak" class="hud-pill hud-streak hidden" title="Elsőre helyes sorozat">
+          <span aria-hidden="true">🔥</span>
+          <span id="hud-streak-val">0</span>
+        </div>
         <div class="hud-pill hud-level" title="Aktuális pálya">
           <span id="hud-level-name">1. pálya</span>
         </div>
@@ -60,31 +64,24 @@
       <div class="card start-card">
         <div class="mascot-badge" aria-hidden="true">
           <svg viewBox="0 0 120 120" class="juli-svg">
-            <!-- Fluffy tail -->
             <path d="M35 88 C8 82, 6 42, 28 30 C42 22, 50 40, 42 58 C38 66, 46 76, 52 80 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5"/>
-            <!-- Body -->
             <ellipse cx="64" cy="76" rx="22" ry="24" fill="#E68444" stroke="#7A3512" stroke-width="3.5"/>
             <ellipse cx="68" cy="78" rx="13" ry="16" fill="#FCE5C8"/>
-            <!-- Head -->
             <circle cx="64" cy="46" r="21" fill="#E68444" stroke="#7A3512" stroke-width="3.5"/>
-            <!-- Ears -->
             <path d="M47 32 L42 13 L58 24 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5" stroke-linejoin="round"/>
             <path d="M77 32 L85 13 L68 24 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5" stroke-linejoin="round"/>
-            <!-- Cheeks -->
             <circle cx="53" cy="52" r="4.5" fill="#F6A596" opacity="0.8"/>
             <circle cx="77" cy="52" r="4.5" fill="#F6A596" opacity="0.8"/>
-            <!-- Eyes -->
             <circle cx="56" cy="43" r="3.6" fill="#2A1B12"/>
             <circle cx="73" cy="43" r="3.6" fill="#2A1B12"/>
             <circle cx="57.2" cy="41.8" r="1.3" fill="#FFFFFF"/>
             <circle cx="74.2" cy="41.8" r="1.3" fill="#FFFFFF"/>
-            <!-- Nose & Smile -->
             <ellipse cx="65" cy="49" rx="3.2" ry="2.3" fill="#4E2511"/>
             <path d="M59 54 Q65 59 71 54" fill="none" stroke="#4E2511" stroke-width="2.5" stroke-linecap="round"/>
           </svg>
         </div>
         <h1>Juli a mókus – Matek Kaland</h1>
-        <p class="subtitle">Ugorj át az erdei akadályokon, gyűjts makkokat, és oldd meg a matekfeladatokat!</p>
+        <p class="subtitle">Gyűjts makkokat, oldd meg a feladatokat, és fedezd fel a 10 erdei pályát!</p>
 
         <section class="settings-box" aria-label="Játék beállításai">
           <div class="setting-group">
@@ -114,7 +111,7 @@
             </div>
           </div>
 
-          <div class="setting-row">
+          <div class="setting-row three-col">
             <div class="setting-group compact">
               <label class="setting-label" for="touch-mode-select">Érintőgombok</label>
               <select id="touch-mode-select" class="select-input">
@@ -124,8 +121,12 @@
               </select>
             </div>
             <div class="setting-group compact">
-              <label class="setting-label" for="sound-setting-btn">Hangeffektek</label>
-              <button type="button" id="sound-setting-btn" class="toggle-btn active">🔊 Bekapcsolva</button>
+              <label class="setting-label" for="story-setting-btn">Szöveges</label>
+              <button type="button" id="story-setting-btn" class="toggle-btn active">📖 Be</button>
+            </div>
+            <div class="setting-group compact">
+              <label class="setting-label" for="sound-setting-btn">Hang</label>
+              <button type="button" id="sound-setting-btn" class="toggle-btn active">🔊 Be</button>
             </div>
           </div>
         </section>
@@ -133,6 +134,12 @@
         <button id="btn-start-game" class="primary-btn" type="button">
           Játék indítása!
         </button>
+
+        <div class="hub-actions">
+          <button id="btn-open-map" class="hub-btn" type="button">🗺️ Pályák</button>
+          <button id="btn-open-shop" class="hub-btn" type="button">🛍️ Bolt (<span id="bank-acorns">0</span> 🌰)</button>
+          <button id="btn-open-parent" class="hub-btn" type="button">📊 Szülői sarok</button>
+        </div>
 
         <p class="controls-tip">
           Számítógépen: <strong>Nyilak / WASD</strong> és <strong>Szóköz</strong> • Mobilon / Tableten: <strong>Érintőgombok</strong>
@@ -146,6 +153,11 @@
         <div class="math-header">
           <span id="math-badge" class="math-badge">❓ Rejtélyes doboz</span>
           <h2 id="math-context-title">Mennyi az eredmény?</h2>
+        </div>
+
+        <div id="math-story-box" class="math-story hidden">
+          <p id="math-story-text" class="story-text"></p>
+          <button id="btn-read-aloud" class="read-btn" type="button" title="Felolvasás hangosan">🔊 Felolvasás</button>
         </div>
 
         <div id="math-equation" class="math-equation" aria-live="polite">
@@ -210,9 +222,10 @@
     <!-- Level Complete Modal -->
     <div id="victory-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
       <div class="card victory-card">
-        <div class="victory-stars" aria-hidden="true">⭐⭐⭐</div>
+        <div id="victory-stars" class="victory-stars" aria-hidden="true">⭐⭐⭐</div>
         <h2 id="victory-title">Szép munka, Juli!</h2>
         <p id="victory-subtitle" class="subtitle">Sikeresen teljesítetted a pályát!</p>
+        <div id="victory-sticker" class="victory-sticker hidden"></div>
 
         <div class="stats-grid">
           <div class="stat-box">
@@ -235,6 +248,53 @@
           <button id="btn-next-level" class="primary-btn" type="button">Következő pálya</button>
           <button id="btn-play-again" class="secondary-btn" type="button">Pálya újra</button>
           <button id="btn-victory-menu" class="ghost-btn" type="button">Főmenü</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Map Modal -->
+    <div id="map-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <div class="card wide-card">
+        <h2 id="map-title">🗺️ Erdőtérkép (1–10. pálya)</h2>
+        <p class="subtitle">Válassz egy pályát, és gyűjts össze mindenhova 3 csillagot!</p>
+        <div id="map-grid" class="map-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-close-map" class="ghost-btn" type="button">Vissza</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shop & Sticker Album Modal -->
+    <div id="shop-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="shop-title">
+      <div class="card wide-card">
+        <h2 id="shop-title">🛍️ Mókus-bolt & Matrica-album</h2>
+        <p class="subtitle">Makkjaid: <strong id="shop-balance">0 🌰</strong></p>
+
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" data-tab="cosmetics">👒 Kiegészítők</button>
+          <button type="button" class="tab-btn" data-tab="stickers">🐾 Matricák</button>
+        </div>
+
+        <div id="shop-cosmetics-pane" class="shop-grid"></div>
+        <div id="shop-stickers-pane" class="sticker-grid hidden"></div>
+
+        <div class="modal-actions">
+          <button id="btn-close-shop" class="ghost-btn" type="button">Vissza</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Parent Progress Corner Modal -->
+    <div id="parent-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="parent-title">
+      <div class="card wide-card">
+        <h2 id="parent-title">📊 Szülői sarok</h2>
+        <p class="subtitle">Összesített statisztika elsőre adott helyes válaszok alapján</p>
+
+        <div id="parent-stats-body" class="parent-stats"></div>
+
+        <div class="modal-actions">
+          <button id="btn-reset-stats" class="ghost-btn danger-text" type="button">Statisztika nullázása</button>
+          <button id="btn-close-parent" class="primary-btn" type="button">Bezárás</button>
         </div>
       </div>
     </div>

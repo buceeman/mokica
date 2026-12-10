@@ -87,7 +87,7 @@ export function renderGame(ctx, viewW, viewH, scale, state) {
   }
 
   // Juli the Squirrel
-  drawJuli(ctx, player, time);
+  drawJuli(ctx, player, time, state.equipped || {});
 
   // Particles
   for (const pt of particles) {
@@ -449,7 +449,7 @@ function drawGoalTree(ctx, goal, time) {
   ctx.fill();
 }
 
-function drawJuli(ctx, player, time) {
+function drawJuli(ctx, player, time, equipped = {}) {
   // Blink during invulnerability
   if (player.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
     return;
@@ -462,6 +462,41 @@ function drawJuli(ctx, player, time) {
   ctx.translate(cx, cy);
   if (player.facing < 0) {
     ctx.scale(-1, 1);
+  }
+
+  // Companion (butterfly or bird) fluttering behind Juli
+  if (equipped.companion === 'butterfly') {
+    const bx = -28 + Math.sin(time * 4) * 5;
+    const by = -24 + Math.cos(time * 5) * 6;
+    const wing = Math.abs(Math.sin(time * 14)) * 7 + 2;
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.ellipse(bx - 3, by, wing, 6, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(bx + 3, by, wing, 6, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(bx - 1, by - 5, 2, 10);
+  } else if (equipped.companion === 'bird') {
+    const bx = -28 + Math.sin(time * 3.5) * 4;
+    const by = -26 + Math.sin(time * 6) * 5;
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 8, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(bx + 7, by - 1);
+    ctx.lineTo(bx + 12, by + 1);
+    ctx.lineTo(bx + 7, by + 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.arc(bx + 4, by - 2, 1.4, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   // Power-up aura
@@ -516,8 +551,26 @@ function drawJuli(ctx, player, time) {
   ctx.ellipse(4, 9 + runBob, 8, 10, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Red Scarf (if equipped)
+  if (equipped.neck === 'scarf') {
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#991b1b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-10, -2 + runBob, 22, 7, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Trailing scarf tail
+    ctx.beginPath();
+    ctx.roundRect(-16, 1 + runBob + Math.sin(time * 8) * 1.5, 10, 5, 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
   // Head
   ctx.fillStyle = '#e68444';
+  ctx.strokeStyle = '#7a3512';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(2, -10 + runBob, 14, 0, Math.PI * 2);
   ctx.fill();
@@ -540,6 +593,33 @@ function drawJuli(ctx, player, time) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  // Hat / Crown (if equipped)
+  if (equipped.hat === 'crown') {
+    const flowerColors = ['#f472b6', '#facc15', '#38bdf8'];
+    [-5, 2, 9].forEach((fx, i) => {
+      ctx.fillStyle = flowerColors[i];
+      ctx.beginPath();
+      ctx.arc(fx, -23 + runBob, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(fx, -23 + runBob, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (equipped.hat === 'explorer') {
+    ctx.fillStyle = '#65a30d';
+    ctx.strokeStyle = '#365314';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(2, -22 + runBob, 17, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(2, -23 + runBob, 9, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Cheek
   ctx.fillStyle = 'rgba(246, 165, 150, 0.85)';
