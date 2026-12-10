@@ -3,11 +3,11 @@
 const STORAGE_KEY = 'juli_mokica_profile_v1';
 
 export const SHOP_ITEMS = [
-  { id: 'crown', name: 'Virágkorona', icon: '🌸', price: 15, slot: 'hat' },
-  { id: 'scarf', name: 'Piros sál', icon: '🧣', price: 20, slot: 'neck' },
-  { id: 'explorer', name: 'Felfedező kalap', icon: '👒', price: 25, slot: 'hat' },
-  { id: 'butterfly', name: 'Pillangó barát', icon: '🦋', price: 35, slot: 'companion' },
-  { id: 'bird', name: 'Kismadár barát', icon: '🐦', price: 45, slot: 'companion' },
+  { id: 'crown', name: 'Virágkorona', icon: '🌸', price: 45, slot: 'hat' },
+  { id: 'scarf', name: 'Piros sál', icon: '🧣', price: 60, slot: 'neck' },
+  { id: 'explorer', name: 'Felfedező kalap', icon: '👒', price: 75, slot: 'hat' },
+  { id: 'butterfly', name: 'Pillangó barát', icon: '🦋', price: 105, slot: 'companion' },
+  { id: 'bird', name: 'Kismadár barát', icon: '🐦', price: 135, slot: 'companion' },
 ];
 
 export const STICKERS = [
