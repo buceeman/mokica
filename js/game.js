@@ -623,9 +623,15 @@ btnReadAloud.addEventListener('click', () => {
 // Math Challenge System
 function openMathChallenge(type, targetObj) {
   state.mode = 'math';
+  state.player.vx = 0;
+  state.player.vy = 0;
   input.left = false;
   input.right = false;
   input.jump = false;
+  input.jumpPressed = false;
+  touchLeft.classList.remove('pressed');
+  touchRight.classList.remove('pressed');
+  touchJump.classList.remove('pressed');
   updateTouchVisibility();
 
   const task = generateMathTask(settings.range, settings.ops, {
@@ -948,6 +954,12 @@ function updateGame(dt) {
       }
       if (p.vx > 0) p.x = b.x - p.w;
       else if (p.vx < 0) p.x = b.x + b.size;
+    } else if (!b.used && p.x + p.w >= b.x + b.size) {
+      p.x = b.x + b.size - p.w;
+      p.vx = 0;
+      sound.blockBump();
+      openMathChallenge('block', b);
+      return;
     }
   }
 
