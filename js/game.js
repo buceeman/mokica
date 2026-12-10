@@ -249,8 +249,9 @@ function startLevel(index, keepAcorns = false) {
 }
 
 function updateHUD() {
+  const totalTasks = state.level.blocks.length + state.level.guardians.length + 1;
   hudAcorns.textContent = state.acorns;
-  hudSolved.textContent = state.solvedCount;
+  hudSolved.textContent = `${state.solvedCount}/${totalTasks}`;
   hudLevelName.textContent = state.level.name;
 }
 
@@ -621,6 +622,7 @@ function updateGame(dt) {
   if (p.invulnTimer > 0) p.invulnTimer -= dt;
   if (p.superJumpTimer > 0) p.superJumpTimer -= dt;
   if (p.magnetTimer > 0) p.magnetTimer -= dt;
+  if (p.goalWarnCooldown > 0) p.goalWarnCooldown -= dt;
 
   // Horizontal movement
   if (input.left && !input.right) {
@@ -788,10 +790,24 @@ function updateGame(dt) {
     addFloatingText(p.x + p.w / 2, p.y - 10, 'Hoppá! Vissza a partra!', '#0284c7');
   }
 
-  // Goal Oak Tree
+  // Goal Oak Tree (all tasks on the level must be solved first!)
   if (p.x + p.w >= lvl.goal.x) {
     p.x = lvl.goal.x - p.w;
     p.vx = 0;
+    const remaining =
+      lvl.blocks.filter((b) => !b.used).length +
+      lvl.guardians.filter((g) => !g.awake).length;
+
+    if (remaining > 0) {
+      if (!p.goalWarnCooldown || p.goalWarnCooldown <= 0) {
+        sound.wrong();
+        showToast(`❓ Még ${remaining} feladat vár rád a pályán! Oldd meg mindet!`);
+        addFloatingText(p.x + p.w / 2, p.y - 12, `Még ${remaining} feladat!`, '#b45309');
+        p.goalWarnCooldown = 2.0;
+      }
+      return;
+    }
+
     openMathChallenge('goal', lvl.goal);
     return;
   }
