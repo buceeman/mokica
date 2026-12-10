@@ -718,10 +718,10 @@ function updateGame(dt) {
     }
   }
 
-  // Sleepy Hedgehog Guardians
+  // Sleepy Hedgehog Guardians (unbypassable until solved!)
   for (const g of lvl.guardians) {
-    if (!g.awake && rectsOverlap(p, g)) {
-      p.x = g.x - p.w - 4;
+    if (!g.awake && p.x + p.w >= g.x) {
+      p.x = g.x - p.w;
       p.vx = 0;
       openMathChallenge('guardian', g);
       return;
@@ -789,7 +789,9 @@ function updateGame(dt) {
   }
 
   // Goal Oak Tree
-  if (rectsOverlap(p, lvl.goal)) {
+  if (p.x + p.w >= lvl.goal.x) {
+    p.x = lvl.goal.x - p.w;
+    p.vx = 0;
     openMathChallenge('goal', lvl.goal);
     return;
   }

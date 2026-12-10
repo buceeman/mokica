@@ -4,6 +4,8 @@ const SKY_THEMES = {
   sunny: { top: '#60c5f7', bottom: '#e0f4ff', hillBack: '#86efac', hillFront: '#4ade80' },
   meadow: { top: '#7dd3fc', bottom: '#fef9c3', hillBack: '#a7f3d0', hillFront: '#34d399' },
   golden: { top: '#93c5fd', bottom: '#fde68a', hillBack: '#bef264', hillFront: '#4ade80' },
+  spring: { top: '#67e8f9', bottom: '#fce7f3', hillBack: '#a7f3d0', hillFront: '#4ade80' },
+  autumn: { top: '#fdba74', bottom: '#fef3c7', hillBack: '#fcd34d', hillFront: '#f59e0b' },
 };
 
 export function renderGame(ctx, viewW, viewH, scale, state) {
@@ -268,6 +270,33 @@ function drawMathBlock(ctx, b, time) {
 function drawHedgehog(ctx, g, time) {
   const cx = g.x + g.w / 2;
   const cy = g.y + g.h / 2 + 4;
+
+  // Visible magical barrier gate when sleeping (cannot pass or jump over!)
+  if (!g.awake) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(g.x + 6, 0);
+    ctx.lineTo(g.x + 6, g.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Lock badge on the barrier
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(g.x + 6, g.y - 75, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '700 17px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🔒', g.x + 6, g.y - 74);
+    ctx.restore();
+  }
 
   // Spiky back
   ctx.fillStyle = '#78350f';
