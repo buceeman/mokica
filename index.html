@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Juli a mókus – Matek Kaland</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><text y='52' font-size='52'>🌰</text></svg>" />
+  <meta name="description" content="Játékos matekgyakorló 7 éveseknek Juli a mókussal: összeadás, kivonás és pótlás 1-5, 1-10 és 1-20-as számkörben." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Game Canvas -->
+    <canvas id="game-canvas" aria-label="Juli a mókus játékterület"></canvas>
+
+    <!-- In-Game HUD -->
+    <header id="hud" class="hud hidden" aria-label="Játékállás">
+      <div class="hud-left">
+        <div class="hud-pill" title="Gyűjtött makkok">
+          <span class="hud-icon" aria-hidden="true">🌰</span>
+          <span id="hud-acorns">0</span>
+        </div>
+        <div class="hud-pill" title="Helyes feladatok">
+          <span class="hud-icon" aria-hidden="true">⭐</span>
+          <span id="hud-solved">0</span>
+        </div>
+        <div class="hud-pill hud-level" title="Aktuális pálya">
+          <span id="hud-level-name">1. pálya</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button id="btn-sound-toggle" class="icon-btn" type="button" aria-label="Hang ki- vagy bekapcsolása" title="Hang">
+          🔊
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Szünet és beállítások" title="Beállítások">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Power-up Banner -->
+    <div id="powerup-toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Touch Controls (Mobile / Tablet) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-label="Érintőgombok">
+      <div class="touch-dpad">
+        <button id="touch-left" class="touch-btn" type="button" aria-label="Balra">◀</button>
+        <button id="touch-right" class="touch-btn" type="button" aria-label="Jobbra">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button id="touch-jump" class="touch-btn touch-jump" type="button" aria-label="Ugrás">▲<span>Ugrás</span></button>
+      </div>
+    </div>
+
+    <!-- Start & Settings Screen -->
+    <main id="start-screen" class="overlay-screen">
+      <div class="card start-card">
+        <div class="mascot-badge" aria-hidden="true">
+          <svg viewBox="0 0 120 120" class="juli-svg">
+            <!-- Fluffy tail -->
+            <path d="M35 88 C8 82, 6 42, 28 30 C42 22, 50 40, 42 58 C38 66, 46 76, 52 80 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5"/>
+            <!-- Body -->
+            <ellipse cx="64" cy="76" rx="22" ry="24" fill="#E68444" stroke="#7A3512" stroke-width="3.5"/>
+            <ellipse cx="68" cy="78" rx="13" ry="16" fill="#FCE5C8"/>
+            <!-- Head -->
+            <circle cx="64" cy="46" r="21" fill="#E68444" stroke="#7A3512" stroke-width="3.5"/>
+            <!-- Ears -->
+            <path d="M47 32 L42 13 L58 24 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5" stroke-linejoin="round"/>
+            <path d="M77 32 L85 13 L68 24 Z" fill="#D97236" stroke="#7A3512" stroke-width="3.5" stroke-linejoin="round"/>
+            <!-- Cheeks -->
+            <circle cx="53" cy="52" r="4.5" fill="#F6A596" opacity="0.8"/>
+            <circle cx="77" cy="52" r="4.5" fill="#F6A596" opacity="0.8"/>
+            <!-- Eyes -->
+            <circle cx="56" cy="43" r="3.6" fill="#2A1B12"/>
+            <circle cx="73" cy="43" r="3.6" fill="#2A1B12"/>
+            <circle cx="57.2" cy="41.8" r="1.3" fill="#FFFFFF"/>
+            <circle cx="74.2" cy="41.8" r="1.3" fill="#FFFFFF"/>
+            <!-- Nose & Smile -->
+            <ellipse cx="65" cy="49" rx="3.2" ry="2.3" fill="#4E2511"/>
+            <path d="M59 54 Q65 59 71 54" fill="none" stroke="#4E2511" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <h1>Juli a mókus – Matek Kaland</h1>
+        <p class="subtitle">Ugorj át az erdei akadályokon, gyűjts makkokat, és oldd meg a matekfeladatokat!</p>
+
+        <section class="settings-box" aria-label="Játék beállításai">
+          <div class="setting-group">
+            <label class="setting-label">Számkör</label>
+            <div class="segmented-control" id="range-selector" role="radiogroup" aria-label="Számkör kiválasztása">
+              <button type="button" class="seg-btn" data-range="5">1–5</button>
+              <button type="button" class="seg-btn active" data-range="10">1–10</button>
+              <button type="button" class="seg-btn" data-range="20">1–20</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-label">Műveletek</label>
+            <div class="op-grid" id="op-selector">
+              <button type="button" class="op-btn active" data-op="addition">
+                <span class="op-symbol">+</span>
+                <span>Összeadás</span>
+              </button>
+              <button type="button" class="op-btn active" data-op="subtraction">
+                <span class="op-symbol">−</span>
+                <span>Kivonás</span>
+              </button>
+              <button type="button" class="op-btn active" data-op="complementation">
+                <span class="op-symbol">?</span>
+                <span>Pótlás</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-group compact">
+              <label class="setting-label" for="touch-mode-select">Érintőgombok</label>
+              <select id="touch-mode-select" class="select-input">
+                <option value="auto">Automatikus</option>
+                <option value="on">Mindig látható</option>
+                <option value="off">Rejtett</option>
+              </select>
+            </div>
+            <div class="setting-group compact">
+              <label class="setting-label" for="sound-setting-btn">Hangeffektek</label>
+              <button type="button" id="sound-setting-btn" class="toggle-btn active">🔊 Bekapcsolva</button>
+            </div>
+          </div>
+        </section>
+
+        <button id="btn-start-game" class="primary-btn" type="button">
+          Játék indítása!
+        </button>
+
+        <p class="controls-tip">
+          Számítógépen: <strong>Nyilak / WASD</strong> és <strong>Szóköz</strong> • Mobilon / Tableten: <strong>Érintőgombok</strong>
+        </p>
+      </div>
+    </main>
+
+    <!-- Math Challenge Modal -->
+    <div id="math-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="math-context-title">
+      <div class="card math-card">
+        <div class="math-header">
+          <span id="math-badge" class="math-badge">❓ Rejtélyes doboz</span>
+          <h2 id="math-context-title">Mennyi az eredmény?</h2>
+        </div>
+
+        <div id="math-equation" class="math-equation" aria-live="polite">
+          4 + 3 = ?
+        </div>
+
+        <!-- Visual Hint Area (shown after a wrong guess) -->
+        <div id="math-hint" class="math-hint hidden" aria-live="polite">
+          <p id="math-hint-text" class="hint-text"></p>
+          <div id="math-hint-visual" class="hint-visual"></div>
+        </div>
+
+        <p id="math-feedback" class="math-feedback" aria-live="polite"></p>
+
+        <div id="math-options" class="math-options" role="group" aria-label="Válaszlehetőségek">
+          <!-- 4 big answer buttons injected by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause / In-Game Settings Modal -->
+    <div id="pause-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="card pause-card">
+        <h2 id="pause-title">Szünet</h2>
+        <p class="subtitle">Itt módosíthatod a számkört vagy folytathatod a kalandot.</p>
+
+        <div class="setting-group">
+          <label class="setting-label">Számkör</label>
+          <div class="segmented-control" id="pause-range-selector">
+            <button type="button" class="seg-btn" data-range="5">1–5</button>
+            <button type="button" class="seg-btn" data-range="10">1–10</button>
+            <button type="button" class="seg-btn" data-range="20">1–20</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">Műveletek</label>
+          <div class="op-grid" id="pause-op-selector">
+            <button type="button" class="op-btn" data-op="addition">
+              <span class="op-symbol">+</span>
+              <span>Összeadás</span>
+            </button>
+            <button type="button" class="op-btn" data-op="subtraction">
+              <span class="op-symbol">−</span>
+              <span>Kivonás</span>
+            </button>
+            <button type="button" class="op-btn" data-op="complementation">
+              <span class="op-symbol">?</span>
+              <span>Pótlás</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">Folytatás</button>
+          <button id="btn-restart-level" class="secondary-btn" type="button">Pálya újrakezdése</button>
+          <button id="btn-back-menu" class="ghost-btn" type="button">Főmenü</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Modal -->
+    <div id="victory-modal" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+      <div class="card victory-card">
+        <div class="victory-stars" aria-hidden="true">⭐⭐⭐</div>
+        <h2 id="victory-title">Szép munka, Juli!</h2>
+        <p id="victory-subtitle" class="subtitle">Sikeresen teljesítetted a pályát!</p>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-value" id="stat-acorns">0</span>
+            <span class="stat-label">Gyűjtött makk</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-value" id="stat-first-try">0%</span>
+            <span class="stat-label">Elsőre helyes</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-value" id="stat-total-solved">0</span>
+            <span class="stat-label">Megoldott feladat</span>
+          </div>
+        </div>
+
+        <div id="op-breakdown" class="op-breakdown"></div>
+
+        <div class="modal-actions">
+          <button id="btn-next-level" class="primary-btn" type="button">Következő pálya</button>
+          <button id="btn-play-again" class="secondary-btn" type="button">Pálya újra</button>
+          <button id="btn-victory-menu" class="ghost-btn" type="button">Főmenü</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
